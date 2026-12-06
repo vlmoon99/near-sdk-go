@@ -6,7 +6,8 @@
 
 1. **Go:**
    - Before choosing a Go version, see the [Go Compatibility Matrix](https://tinygo.org/docs/reference/go-compat-matrix/).
-   - **Highly recommended:** Use the latest supported version, Go 1.23.6.
+   - **Highly recommended:** Use the pinned supported version, Go 1.25.4.
+   - The supported versions are defined in [`.tool-versions`](../.tool-versions).
 
 2. **Rust:**
    - Install Rust from [Rust Lang](https://www.rust-lang.org/tools/install).
@@ -14,6 +15,7 @@
 
 3. **[TinyGo](https://tinygo.org/getting-started/install/):**
    - **_Required for building smart contracts._**
+   - Use TinyGo 0.39.0, the version pinned in [`.tool-versions`](../.tool-versions).
 
 ⚠️ **Ensure these tools are installed to avoid errors!** ⚠️
 
