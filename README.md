@@ -9,110 +9,165 @@ To simplify development on NEAR using Go, you can use the [NEAR Go CLI](https://
 
 ---
 
-## 🚨 **Important Prerequisites** 🚨  
+## 🚨 **Requirements** 🚨  
 
-For an optimal development experience, use **Go** version **1.23.7** and **TinyGo** version **0.36.0**.
+The Quick Start below is verified with these versions. Use the pinned versions, not whatever is newest: newer releases of TinyGo and Binaryen currently produce contracts that the NEAR runtime rejects.
 
-For more information about the compatibility between Go and TinyGo, please refer to the following:  
-- [Go Compatibility Matrix](https://tinygo.org/docs/reference/go-compat-matrix/)  
-- [Go Language Features Support](https://tinygo.org/docs/reference/lang-support/)  
+| Tool | Version | Notes |
+| --- | --- | --- |
+| [Go](https://go.dev/doc/install) | **1.25.4** | Version declared in `go.mod` and used in CI. |
+| [TinyGo](https://tinygo.org/getting-started/install/) | **0.39.0** | Use the TinyGo bundled with the `near-go` CLI. The stock TinyGo 0.39.0 release fails on this SDK's `//go:wasmimport` method signatures (`unsupported parameter type ... SystemNear`). |
+| [Binaryen](https://github.com/WebAssembly/binaryen/releases/tag/version_119) (`wasm-opt`) | **119** | TinyGo invokes `wasm-opt` for the `wasm-unknown` target. Newer Binaryen (verified with 134) builds a module that testnet rejects with `CompilationError(PrepareError(Deserialization))`. |
+| [near-cli-rs](https://github.com/near/near-cli-rs) (`near`) | **0.31.1** | Creates the testnet account, deploys the contract and calls methods. |
+| [near-go](https://github.com/vlmoon99/near-cli-go) | **v0.1.1** (release `v2.0.0.0`) | Scaffolds the project and runs the bundled TinyGo. |
+
+For more information about the compatibility between Go and TinyGo, see the [Go Compatibility Matrix](https://tinygo.org/docs/reference/go-compat-matrix/) and [Go Language Features Support](https://tinygo.org/docs/reference/lang-support/).
 
 Please note that smart contracts run in an isolated environment without access to sockets, files, or other APIs. Therefore, you must test them separately in the Near Blockchain environment before deploying them to production.
 
 ---
 
-## **Quick Start**  
+## **Quick Start**
 
-**TODO:**
-1. Add steps for CLI and manual methods
-2. Add instructions for running tests, deploying, and calling functions
-3. Add links on managing keys, account system, etc.
+Run these commands from an empty directory. Steps 5–7 are the CLI path; the manual TinyGo build is shown in step 6 for reference.
 
----
+### **1. Install Go 1.25.4**
 
-## **1. Create Project**
+Install Go from the [official download page](https://go.dev/dl/) and verify:
 
 ```bash
-near-go create -p "test1" -m "test1" -t "smart-contract-empty"
+go version
+# go version go1.25.4 darwin/arm64 (or your platform)
 ```
 
----
-
-## **2. Build Code**
+### **2. Install the near-go CLI (bundles TinyGo 0.39.0)**
 
 ```bash
+curl -LO https://github.com/vlmoon99/near-cli-go/releases/download/v2.0.0.0/install.sh && bash install.sh && rm install.sh
+export PATH="$HOME/bin:$PATH"
+near-go --version
+# near-go version v0.1.1
+```
+
+The first `near-go` run extracts its bundled TinyGo to `~/.near-go/tinygo`.
+
+### **3. Install Binaryen 119**
+
+TinyGo needs `wasm-opt` on `PATH`. Pin Binaryen to version 119 (see Requirements above):
+
+```bash
+# macOS (Apple silicon)
+curl -LO https://github.com/WebAssembly/binaryen/releases/download/version_119/binaryen-version_119-arm64-macos.tar.gz
+tar -xzf binaryen-version_119-arm64-macos.tar.gz
+export PATH="$PWD/binaryen-version_119/bin:$PATH"
+wasm-opt --version
+# wasm-opt version 119 (version_119)
+
+# Linux x86_64:
+# curl -LO https://github.com/WebAssembly/binaryen/releases/download/version_119/binaryen-version_119-x86_64-linux.tar.gz
+# tar -xzf binaryen-version_119-x86_64-linux.tar.gz
+# export PATH="$PWD/binaryen-version_119/bin:$PATH"
+```
+
+Alternatively, point TinyGo at a specific binary with `export WASMOPT=/path/to/wasm-opt`.
+
+### **4. Install near-cli-rs**
+
+```bash
+curl --proto '=https' --tlsv1.2 -LsSf https://github.com/near/near-cli-rs/releases/download/v0.31.1/near-cli-rs-installer.sh | sh
+near --version
+# near-cli-rs 0.31.1
+```
+
+### **5. Create a contract**
+
+```bash
+near-go create -p "hello" -m "github.com/example/hello" -t "smart-contract-empty"
+```
+
+This creates `hello/contract/` with `main.go`, `go.mod` and `go.sum`. The generated `main.go` carries `@contract:*` annotations that the build step turns into exported methods.
+
+### **6. Build with TinyGo**
+
+```bash
+cd hello/contract
 near-go build
 ```
 
----
+`near-go build` generates the export glue (`generated_build.go`) and compiles it with the bundled TinyGo. A successful build prints `✅ Build completed successfully: main.wasm`.
 
-## **3. Test Code**
+To run the TinyGo command yourself without the `near-go build` wrapper:
 
 ```bash
-# Run tests inside the current Go package
+near-go build --keep-generated
+~/.near-go/tinygo/bin/tinygo build -size short -no-debug -o main.wasm -target wasm-unknown generated_build.go
+```
+
+Both paths produce a byte-identical `main.wasm` for the same source.
+
+### **7. Run tests**
+
+```bash
+# Tests in the current package
 near-go test package
 
-# Run tests for the entire project
+# Tests for the whole project
 near-go test project
 ```
 
----
+The SDK ships mocks in `system/system_mock.go`; see `examples/greeting/contract/main_test.go` for a complete example.
 
-## **4. Create/Import Account**
+### **8. Create a testnet account**
 
-```bash
-# Create a testnet account with 10N for future test transactions
-# Change accountid.testnet to your preferred account ID
-near-go account create -n "testnet" -a "accountid.testnet"
-
-# To deploy your smart contract on the mainnet, import your mainnet account
-# Create a mainnet wallet using [Near Wallets](https://wallet.near.org/) providers (e.g., Meteor Wallet)
-# Then import it using your seed phrase or private key
-near-go account import
-```
-
----
-
-## **5. Deploy Contract**
+Choose a unique account ID (only lowercase letters, digits, `-` and `_` are allowed):
 
 ```bash
-# Deploy the smart contract on the testnet or mainnet
-
-# Deploy to testnet
-near-go deploy -id "accountid.testnet" -n "testnet"
-
-# Deploy to mainnet
-near-go deploy -id "accountid.near" -n "mainnet"
+near account create-account sponsor-by-faucet-service myaccount.testnet autogenerate-new-keypair save-to-legacy-keychain network-config testnet create
 ```
 
----
+The faucet funds the new account and near-cli-rs saves the key under `~/.near-credentials/testnet/`.
 
-## **6. Call Contract**
+### **9. Deploy the contract**
 
-After successful deployment, you can call your smart contract functions and test them:
+Exported method names are the snake_case form of your Go methods (`InitContract` → `init_contract`, `WriteData` → `write_data`). Deploy and call the init method in one transaction:
 
 ```bash
-# Call a method with arguments:
-near-go call \
-  --from fromaccountid.testnet \
-  --to toaccountid.testnet \
-  --function WriteData \
-  --args '{"key": "testKey", "data": "test1"}' \
-  --gas '100 Tgas' \
-  --deposit '0 NEAR' \
-  --network testnet
-
-# Or call a method without arguments:
-near-go call \
-  --from fromaccountid.testnet \
-  --to toaccountid.testnet \
-  --function ReadIncommingTxData \
-  --network testnet
+near contract deploy myaccount.testnet use-file ./main.wasm with-init-call init_contract json-args '{}' prepaid-gas '100 Tgas' attached-deposit '0 NEAR' network-config testnet sign-with-legacy-keychain send
 ```
+
+A successful deploy prints `Contract code has been successfully deployed.` and `The "init_contract" call ... succeeded.`
+
+### **10. Call a method**
+
+Write to contract state:
+
+```bash
+near contract call-function as-transaction myaccount.testnet write_data json-args '{"key":"greeting","data":"hello world"}' prepaid-gas '100 Tgas' attached-deposit '0 NEAR' sign-as myaccount.testnet network-config testnet sign-with-legacy-keychain send
+```
+
+Read it back:
+
+```bash
+near contract call-function as-read-only myaccount.testnet read_data json-args '{"key":"greeting"}' network-config testnet now
+# Function execution return value (printed to stdout):
+# "hello world"
+```
+
+### **11. Manage keys and accounts**
+
+- [NEAR Accounts](https://docs.near.org/protocol/account-model)
+- [NEAR Access Keys](https://docs.near.org/protocol/access-keys)
+- [near-cli-rs account commands](https://github.com/near/near-cli-rs/blob/main/docs/README.en.md)
+
+### Troubleshooting
+
+- **`near-go account`, `near-go deploy` or `near-go call` fails with `fork/exec /tmp/near: no such file or directory`.** The current CLI looks for the bundled `near` binary in the temporary directory but extracts it to `~/.near-go/near`. Use the `near` commands above, or copy the bundled binary where the CLI expects it: `cp ~/.near-go/near "${TMPDIR:-/tmp}/near"`. (Verified.)
+- **TinyGo fails with `unsupported parameter type ... SystemNear`.** You are using a stock TinyGo release instead of the TinyGo bundled with `near-go`. Use `near-go build`, or `~/.near-go/tinygo/bin/tinygo`.
+- **Deploy fails with `CompilationError(PrepareError(Deserialization))`.** You built with a newer Binaryen. Rebuild with Binaryen 119 (`WASMOPT=/path/to/wasm-opt`).
 
 ---
 
-## **7. Managing in Production**
+## **Managing in Production**
 
 Before deploying to production, review the following resources to ensure your understanding of the NEAR ecosystem:
 
