@@ -11,7 +11,7 @@ To simplify development on NEAR using Go, you can use the [NEAR Go CLI](https://
 
 ## 🚨 **Important Prerequisites** 🚨  
 
-For an optimal development experience, use **Go** version **1.25.4** and **TinyGo** version **0.39.0**.
+For an optimal development experience, use **Go** version **1.27.4** and **TinyGo** version **0.45.0**.
 
 These are the supported versions for this release. They are pinned in [`.tool-versions`](.tool-versions); CI and [`scripts/check-toolchain-versions.sh`](scripts/check-toolchain-versions.sh) read that file, and `go.mod` plus the docs match it. If you use [asdf](https://asdf-vm.com/), run `asdf install` to get both tools.
 

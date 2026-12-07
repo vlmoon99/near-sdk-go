@@ -49,9 +49,6 @@ jobs:
           echo 'export PATH="$HOME/.cargo/bin:$PATH"' >> $HOME/.profile
           source $HOME/.profile
 
-      # TinyGo's build cache is cold on the first invocation, so the first
-      # attempt can fail transiently. Run it twice until the cold-cache bug is
-      # fixed and CI is made fail-closed.
       - name: TinyGo tests
         run: tinygo test ./...
 

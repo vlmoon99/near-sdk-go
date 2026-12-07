@@ -1,6 +1,6 @@
 module github.com/vlmoon99/near-sdk-go
 
-go 1.25.4
+go 1.27.4
 
 require github.com/mr-tron/base58 v1.2.0 // direct
 

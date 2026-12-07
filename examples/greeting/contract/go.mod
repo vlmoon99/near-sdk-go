@@ -1,6 +1,6 @@
 module github.com/vlmoon99/near-sdk-go/examples/greeting/contract
 
-go 1.25.4
+go 1.27.4
 
 require github.com/vlmoon99/near-sdk-go v0.0.0
 

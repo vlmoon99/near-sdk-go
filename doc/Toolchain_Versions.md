@@ -4,28 +4,46 @@ The supported Go and TinyGo versions live in exactly one file: [`.tool-versions`
 
 | Tool | Version |
 |---|---|
-| Go | 1.25.4 |
-| TinyGo | 0.39.0 |
+| Go | 1.27.4 |
+| TinyGo | 0.45.0 |
 
 `go.mod`, the README, this tutorial and CI all match or read that file.
 [`scripts/check-toolchain-versions.sh`](../scripts/check-toolchain-versions.sh) runs in CI and fails on drift.
 
 ## Why these versions
 
-The existing build is the contract: `tinygo test ./...` plus the `examples/integration_tests` wasm build.
-Both commands are run twice in the current CI because TinyGo's cache is cold on the first invocation; the first attempt can fail with
+They are the newest stable releases that build the SDK as it is today.
 
-```
-//go:wasmimport env ...: unsupported parameter type ...SystemNear
+Earlier the SDK declared the NEAR host functions as methods on `SystemNear`:
+
+```go
+//go:wasmimport env read_register
+func (SystemNear) ReadRegister(registerId, ptr uint64)
 ```
 
-and the second attempt passes. The results below were measured on darwin/arm64 with that two-attempt shape.
+TinyGo 0.40+ rejects a method receiver on `//go:wasmimport`, so those releases failed on a cold cache
+with `unsupported parameter type ...SystemNear`. The fix in `system/system_near.go` (COM-27) moved the
+imports to package-level bindings and kept the methods as thin wrappers:
+
+```go
+//go:wasmimport env read_register
+func nearReadRegister(registerId, ptr uint64)
+
+func (SystemNear) ReadRegister(registerId, ptr uint64) { nearReadRegister(registerId, ptr) }
+```
+
+After that fix, the newest toolchains pass a cold, single-attempt `tinygo test ./...` and the
+`examples/integration_tests` wasm build.
+
+## Versions tried
+
+Before the package-level binding fix, on darwin/arm64, with the old double-run CI:
 
 | Go | TinyGo | Result |
 |---|---|---|
 | 1.23.7 | 0.36.0 | pass (the old README pair) |
-| 1.25.4 | 0.39.0 | pass (selected) |
-| 1.25.14 | 0.39.0 | pass |
+| 1.25.4 | 0.39.0 | pass on the second attempt |
+| 1.25.14 | 0.39.0 | pass on the second attempt |
 | 1.25.4 | 0.40.1 | pass on the second attempt |
 | 1.25.4 | 0.41.1 | pass only on the third attempt |
 | 1.25.4 | 0.42.0 | fail |
@@ -34,17 +52,15 @@ and the second attempt passes. The results below were measured on darwin/arm64 w
 | 1.26.0 | 0.45.0 | fail |
 | 1.27.4 | 0.45.0 | fail |
 
-TinyGo 0.42 and newer reject the `//go:wasmimport` method receivers used in `system/system_near.go`, so the
-build cannot move past 0.41 without a code change. 0.40.1 and 0.41.1 pass only after extra warm-up attempts,
-which does not fit the existing two-attempt CI. 0.39.0 is therefore the newest TinyGo release that passes
-the build as it is configured today. Go stays at 1.25.4 to match `go.mod` and the existing CI pin; newer
-1.25 patches were also tested and pass.
+After the fix, with the current single-run CI:
 
-`near-cli-go` already bundles TinyGo 0.39.0 in `setup.sh`, so it needs no change.
+| Go | TinyGo | Result |
+|---|---|---|
+| 1.27.4 | 0.45.0 | pass on the first attempt (selected) |
 
 ## Updating the pin
 
 1. Change the version in `.tool-versions`.
 2. Update the `go` directives and the docs to match.
 3. Run `scripts/check-toolchain-versions.sh`.
-4. Run the CI-shaped double `tinygo test ./...` and the integration build before opening a PR.
+4. Run `tinygo test ./...` and the integration build from a cold TinyGo cache before opening a PR.
