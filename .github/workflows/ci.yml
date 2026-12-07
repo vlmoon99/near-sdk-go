@@ -53,18 +53,10 @@ jobs:
       # attempt can fail transiently. Run it twice until the cold-cache bug is
       # fixed and CI is made fail-closed.
       - name: TinyGo tests
-        run: |
-          set +e
-          tinygo test ./...
-          tinygo test ./...
-          set -e
+        run: tinygo test ./...
 
       - name: Build the integration tests project with TinyGo
-        run: |
-          set +e
-          tinygo build -size short -no-debug -panic=trap -scheduler=none -gc=leaking -o integrationTests.wasm -target wasm-unknown ./examples/integration_tests/main.go
-          tinygo build -size short -no-debug -panic=trap -scheduler=none -gc=leaking -o integrationTests.wasm -target wasm-unknown ./examples/integration_tests/main.go
-          set -e
+        run: tinygo build -size short -no-debug -panic=trap -scheduler=none -gc=leaking -o integrationTests.wasm -target wasm-unknown ./examples/integration_tests/main.go
 
       - name: List the integrationTests.wasm file
         run: ls -lh integrationTests.wasm
